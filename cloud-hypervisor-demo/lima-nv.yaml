@@ -1,0 +1,25 @@
+# Lima VM that acts as the Linux "host" for the demo.
+#
+# Why this exists: Firecracker/Cloud Hypervisor need /dev/kvm, which on an
+# Apple-silicon Mac only exists inside a Linux VM IF that VM gets nested
+# virtualization. Nested virt requires macOS >= 15 (Sequoia) on an M3+ chip,
+# AND a VMM that exposes it. Lima's `vz` backend with nestedVirtualization:true
+# does; OrbStack (as of 2.2.x) does not.
+#
+#   limactl start --name=nv-test ./lima-nv.yaml
+#   limactl shell nv-test -- ls -l /dev/kvm     # must exist
+#
+vmType: "vz"
+arch: "aarch64"
+nestedVirtualization: true
+images:
+- location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+  arch: "aarch64"
+cpus: 4
+memory: "8GiB"
+disk: "50GiB"
+# Mount this repo dir read-only so setup.sh can copy the source scripts into
+# the VM's local fs (builds happen on local fs, not over the mount).
+mounts:
+- location: "~"
+  writable: false

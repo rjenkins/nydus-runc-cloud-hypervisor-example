@@ -1,0 +1,41 @@
+#!/bin/sh
+# Guest /init for the Cloud Hypervisor microVM.
+#
+# The VM root (/dev/vda) is a journal-less ext4 mounted read-only, so all
+# scratch is tmpfs. The actual CONTAINER rootfs comes from the host nydusd
+# over virtio-fs (lazy chunks from S3), made writable by an overlay with a
+# tmpfs upper, then runc runs a container on it.
+B=/bin/busybox
+$B mount -t proc proc /proc
+$B mount -t sysfs sys /sys
+$B mount -t devtmpfs dev /dev 2>/dev/null
+$B mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null
+# Root is ro -> tmpfs for everything we write.
+$B mount -t tmpfs none /run
+$B mount -t tmpfs none /mnt
+$B mount -t tmpfs none /tmp
+$B mount --make-rprivate / 2>/dev/null
+
+echo "==================== GUEST BOOT OK (ext4 ro root) ===================="
+# fuse is builtin in the Ubuntu kernel; virtiofs + overlay are modules.
+$B insmod /lib/modules/virtiofs.ko
+$B insmod /lib/modules/overlay.ko
+
+$B mkdir -p /mnt/nydus
+$B mount -t virtiofs nydusfs /mnt/nydus \
+  && echo "virtio-fs mounted (nydus rootfs, lazy from host nydusd)" \
+  || echo "MOUNT FAILED"
+
+# overlay: read-only nydus lower + tmpfs upper -> writable container rootfs
+$B mkdir -p /run/ovl/upper /run/ovl/work /run/bundle/rootfs
+$B cp /opt/config.json /run/bundle/config.json
+$B mount -t overlay overlay \
+  -o lowerdir=/mnt/nydus,upperdir=/run/ovl/upper,workdir=/run/ovl/work \
+  /run/bundle/rootfs \
+  && echo "overlay mounted (tmpfs upper + nydus lower)" \
+  || echo "OVERLAY FAILED"
+
+echo "==================== RUNC RUN ===================="
+/sbin/runc run --bundle /run/bundle demo ; echo "[runc exit: $?]"
+echo "==================== DONE ===================="
+$B poweroff -f

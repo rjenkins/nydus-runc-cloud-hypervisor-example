@@ -1,0 +1,22 @@
+{
+  "device": {
+    "backend": {
+      "type": "s3",
+      "config": {
+        "endpoint": "__ENDPOINT__",
+        "scheme": "http",
+        "access_key_id": "minioadmin",
+        "access_key_secret": "minioadmin",
+        "bucket_name": "nydus-blobs",
+        "region": "us-east-1",
+        "object_prefix": "nydus/"
+      }
+    },
+    "cache": { "type": "blobcache", "config": { "work_dir": "__CACHE_DIR__" } }
+  },
+  "mode": "direct",
+  "digest_validate": false,
+  "iostats_files": false,
+  "enable_xattr": true,
+  "fs_prefetch": { "enable": false }
+}

@@ -1,0 +1,9 @@
+{
+  "endpoint": "minio:9000",
+  "scheme": "http",
+  "access_key_id": "minioadmin",
+  "access_key_secret": "minioadmin",
+  "bucket_name": "nydus-blobs",
+  "region": "us-east-1",
+  "object_prefix": "nydus/"
+}
