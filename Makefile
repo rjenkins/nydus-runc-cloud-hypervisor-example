@@ -95,3 +95,48 @@ down:
 ## stop and wipe volumes (full reset)
 nuke:
 	$(COMPOSE) --profile build --profile mount down -v --remove-orphans
+
+# ─────────────────────────────────────────────────────────────────────────
+# Cloud Hypervisor multi-VM demo (cloud-hypervisor-demo/)
+#
+# This demo does NOT run on Docker — it needs /dev/kvm, so everything runs
+# inside a Lima nested-virt VM (macOS >= 15 on M3+). These targets are thin
+# wrappers around `limactl`. The repo is mounted into the VM at the same path,
+# so $(CH_DIR) resolves inside the guest too. Override the VM name with
+# `make ch-pair NV_VM=myvm`.
+# ─────────────────────────────────────────────────────────────────────────
+NV_VM  ?= nv-test
+ID     ?= vm1
+CH_DIR := $(CURDIR)/cloud-hypervisor-demo
+LIMA   := limactl shell $(NV_VM) --
+
+.PHONY: ch-vm ch-setup ch-pair ch-demo ch-vm1 ch-shell ch-down
+
+## create the Lima nested-virt VM and confirm /dev/kvm exists
+ch-vm:
+	limactl start --name=$(NV_VM) $(CH_DIR)/lima-nv.yaml
+	$(LIMA) ls -l /dev/kvm
+
+## provision the demo inside the VM (binaries, rootfs, RAFS, MinIO); re-runnable
+ch-setup:
+	$(LIMA) bash $(CH_DIR)/setup.sh
+
+## TWO microVMs at once, each a container, sharing one host cache
+ch-pair:
+	$(LIMA) bash -lc 'sudo $$HOME/nydus-ch-demo/run-pair.sh'
+
+## sequential fan-out: cold -> warm -> kill S3 -> warm (proves shared cache)
+ch-demo:
+	$(LIMA) bash -lc 'sudo $$HOME/nydus-ch-demo/run-demo.sh'
+
+## single microVM (override id: make ch-vm1 ID=vm2)
+ch-vm1:
+	$(LIMA) bash -lc 'sudo $$HOME/nydus-ch-demo/run-vm.sh $(ID)'
+
+## open a shell inside the Lima VM
+ch-shell:
+	limactl shell $(NV_VM)
+
+## stop the Lima VM (keeps it; `limactl delete $(NV_VM)` to remove)
+ch-down:
+	limactl stop $(NV_VM)

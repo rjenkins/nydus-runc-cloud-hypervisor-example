@@ -57,6 +57,12 @@ Each microVM: journal-less **read-only ext4** root → loads `virtiofs.ko`+`over
 
 ## Run it
 
+> **Shortcut:** from the repo root there are `make` wrappers for all of this —
+> `make ch-vm` (create VM), `make ch-setup` (provision), `make ch-pair` (two
+> concurrent VMs), `make ch-demo` (sequential fan-out), `make ch-shell`,
+> `make ch-down`. They just wrap the `limactl` commands below; override the VM
+> name with `make ch-pair NV_VM=myvm`. The raw commands:
+
 ```bash
 # 1. Create the nested-virt Linux "host" VM and confirm /dev/kvm exists
 limactl start --name=nv-test ./lima-nv.yaml
