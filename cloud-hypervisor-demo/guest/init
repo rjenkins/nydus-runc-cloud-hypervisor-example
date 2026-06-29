@@ -35,6 +35,13 @@ $B mount -t overlay overlay \
   && echo "overlay mounted (tmpfs upper + nydus lower)" \
   || echo "OVERLAY FAILED"
 
+# Per-VM identity: pull vmid=<x> off the kernel cmdline and drop it into the
+# container rootfs (writable tmpfs upper) so each VM's container knows who it
+# is. Lets the fan-out demo tell vmA's container apart from vmB's.
+VMID=$($B sed -n 's/.*vmid=\([^ ]*\).*/\1/p' /proc/cmdline)
+[ -n "$VMID" ] && echo "$VMID" > /run/bundle/rootfs/etc/vmid
+echo "container identity: ${VMID:-unknown}"
+
 echo "==================== RUNC RUN ===================="
 /sbin/runc run --bundle /run/bundle demo ; echo "[runc exit: $?]"
 echo "==================== DONE ===================="

@@ -30,7 +30,7 @@ for _ in $(seq 1 50); do [ -S "$SOCK" ] && break; sleep 0.1; done
 timeout 90 "$DEMO/bin/cloud-hypervisor" \
   --kernel "$DEMO/kernel/Image" \
   --disk path="$DEMO/work/vmroot.ext4",readonly=on \
-  --cmdline "console=ttyAMA0 root=/dev/vda ro rootfstype=ext4 init=/init" \
+  --cmdline "console=ttyAMA0 root=/dev/vda ro rootfstype=ext4 init=/init vmid=$ID" \
   --cpus boot=2 --memory size=1024M,shared=on \
   --fs tag=nydusfs,socket="$SOCK",num_queues=1,queue_size=512 \
   --serial tty --console off >"$RUN/boot.log" 2>&1

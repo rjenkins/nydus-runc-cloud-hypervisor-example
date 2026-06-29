@@ -88,7 +88,11 @@ zstd -d -c "/lib/modules/$KREL/kernel/fs/overlayfs/overlay.ko.zst" > vmroot/lib/
 cp "$SRC/guest/init" vmroot/init && chmod +x vmroot/init
 # OCI bundle config: start from a valid `runc spec`, then patch.
 rm -rf bundle && mkdir -p bundle && ( cd bundle && "$DEMO/bin/runc" spec )
-CMD='echo ===== INSIDE RUNC CONTAINER =====; cat /etc/os-release; echo reads:; for f in /data/blob1.bin /data/blob2.bin /data/blob3.bin /data/blob4.bin; do md5sum $f; done; echo write:; echo ok > /tmp/w && cat /tmp/w'
+# $(cat /etc/vmid) is written by the guest init from the kernel cmdline, so
+# each VM's container reports its own id. The trailing `sleep` keeps the
+# container (and its VM) alive a few seconds so two VMs launched together
+# overlap long enough to observe both running at once (see run-pair.sh).
+CMD='V=$(cat /etc/vmid 2>/dev/null || echo unknown); echo "===== INSIDE RUNC CONTAINER ($V) ====="; cat /etc/os-release; echo reads:; for f in /data/blob1.bin /data/blob2.bin /data/blob3.bin /data/blob4.bin; do md5sum $f; done; echo write:; echo "hello from $V" > /tmp/w && cat /tmp/w; echo "$V holding ..."; sleep 6'
 jq --arg cmd "$CMD" '.process.terminal=false
   | .process.args=["/bin/sh","-c",$cmd]
   | .root={path:"rootfs",readonly:false}
@@ -98,9 +102,10 @@ rm -f vmroot.ext4
 mkfs.ext4 -q -F -O ^has_journal -d vmroot -L vmroot vmroot.ext4 256M
 
 echo ">>> [9/9] install runtime scripts into $DEMO"
-cp "$SRC/run-vm.sh" "$SRC/run-demo.sh" "$DEMO/"; chmod +x "$DEMO"/run-*.sh
+cp "$SRC/run-vm.sh" "$SRC/run-demo.sh" "$SRC/run-pair.sh" "$DEMO/"; chmod +x "$DEMO"/run-*.sh
 
 echo
 echo ">>> DONE. Run the demo:"
-echo "      sudo $DEMO/run-demo.sh        # cold -> warm -> kill S3 -> warm"
+echo "      sudo $DEMO/run-demo.sh        # cold -> warm -> kill S3 -> warm (sequential)"
+echo "      sudo $DEMO/run-pair.sh        # TWO microVMs at once, sharing the cache"
 echo "      sudo $DEMO/run-vm.sh vmX       # single microVM"

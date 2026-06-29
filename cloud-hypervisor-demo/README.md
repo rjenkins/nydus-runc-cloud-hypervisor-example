@@ -74,6 +74,29 @@ Expected: `vm1` cold-fetches ~18M into the cache; `vm2` runs warm; MinIO is
 killed; `vm3` still reads every blob and `runc exit: 0` — served entirely from
 the shared host cache.
 
+### Multiple VMs running at the same time, sharing the cache
+
+`run-demo.sh` runs its VMs one after another. To see **multiple microVMs
+running concurrently** — each running its own `runc` container, all backed by
+the single host `work/cache` — use `run-pair.sh`:
+
+```bash
+limactl shell nv-test -- sudo \$HOME/nydus-ch-demo/run-pair.sh        # vmA + vmB
+limactl shell nv-test -- sudo \$HOME/nydus-ch-demo/run-pair.sh foo bar # custom ids
+```
+
+It clears the cache, launches the VMs together, and prints a line like
+`>>> 2 cloud-hypervisor VMs + 2 nydusd daemons running NOW` while they are all
+live at once (each container holds for a few seconds so the overlap is
+observable). When they finish, each container reports its own identity
+(`INSIDE RUNC CONTAINER (vmA)` / `(vmB)`) and the same blob md5sums — and the
+final `work/cache` holds **one** copy of the data, not one per VM, because
+every nydusd points at the same shared cache dir.
+
+> Each VM still gets its **own** nydusd (nydusd's virtio-fs is 1:1 with the VM).
+> Sharing happens at the cache layer: every nydusd's `cache.work_dir` is the
+> same directory, so a chunk fetched from S3 by one VM is reused by the others.
+
 Single VM:
 
 ```bash
@@ -89,6 +112,7 @@ limactl shell nv-test -- sudo \$HOME/nydus-ch-demo/run-vm.sh vm1
 | `setup.sh` | One-shot provisioner: binaries, rootfs, RAFS image, MinIO, ext4 root |
 | `run-vm.sh` | Launch one microVM = fresh nydusd (virtio-fs) + Cloud Hypervisor |
 | `run-demo.sh` | cold → warm → kill-S3 → warm fan-out, proving the shared cache |
+| `run-pair.sh` | two microVMs running concurrently, each a container, one shared cache |
 | `config/nydusd-virtiofs.json.tmpl` | nydusd S3 backend + shared blobcache |
 | `guest/init` | microVM init: virtio-fs mount → overlay → `runc run` |
 
